@@ -22,7 +22,7 @@ const rules: Rule[] = [
       en: 'The wording may allow one party to change terms without the other party’s consent.',
     },
     patterns: [
-      /(?:يحق|يجوز)\s+(?:ل)?(?:الطرف الاول|صاحب العمل|المؤجر|الشركه|الجهة)[\s\S]{0,130}(?:تعديل|تغيير)[\s\S]{0,100}(?:دون|بدون)\s+(?:موافقه|قبول)/,
+      /(?:يحق|يجوز)\s+(?:لل|ل|ال)?(?:طرف الاول|صاحب العمل|مؤجر|شركه|جهه)[\s\S]{0,130}(?:تعديل|تغيير)[\s\S]{0,100}(?:دون|بدون)\s+(?:موافقه|قبول)/,
       /(?:may|reserves the right to)\s+(?:unilaterally\s+)?(?:amend|modify|change)[\s\S]{0,120}\bwithout\b[\s\S]{0,50}\b(?:consent|approval|agreement)\b/i,
     ],
   },
@@ -70,7 +70,7 @@ const rules: Rule[] = [
       en: 'Review whether termination rights, notice, and grounds are balanced for both parties.',
     },
     patterns: [
-      /(?:يحق|يجوز)\s+(?:ل)?(?:الطرف الاول|الشركه|صاحب العمل|المؤجر)[\s\S]{0,110}(?:انهاء|فسخ)[\s\S]{0,100}(?:دون سبب|دون ابداء سبب|دون اخطار|في اي وقت)/,
+      /(?:يحق|يجوز)\s+(?:لل|ل|ال)?(?:طرف الاول|شركه|صاحب العمل|مؤجر)[\s\S]{0,110}(?:انهاء|فسخ)[\s\S]{0,100}(?:دون سبب|دون ابداء سبب|دون اخطار|في اي وقت)/,
       /\b(?:may|can) terminate\b[\s\S]{0,100}\b(?:without cause|without notice|at any time)\b/i,
     ],
   },
@@ -82,7 +82,7 @@ const rules: Rule[] = [
       en: 'A penalty or liquidated-damages amount appears; review its calculation, cap, and trigger.',
     },
     patterns: [
-      /(?:غرامه|جزاء)[\s\S]{0,55}(?:تأخير|اخلال|انهاء|الغاء|يوم|شهر)/,
+      /(?:غرامه|جزاء)[\s\S]{0,55}(?:تاخير|اخلال|انهاء|الغاء|يوم|شهر)/,
       /\b(?:penalty|liquidated damages|late fee)\b/i,
     ],
   },
@@ -119,7 +119,7 @@ const rules: Rule[] = [
     },
     patterns: [
       /(?:عدم المنافسه|حظر المنافسه|حصريه|يمتنع عن المنافسه|لا يجوز له التعامل مع منافسين)/,
-      /\b(?:non-compete|non compete|exclusive(?:ly)?|exclusivity)\b/i,
+      /\b(?:non-compete|non compete|exclusive(?:ly)?(?!\s+jurisdiction)|exclusivity)\b/i,
     ],
   },
   {
@@ -146,7 +146,7 @@ function normalizeWithOffsets(text: string): { value: string; offsets: number[] 
       .normalize('NFKC')
       .replace(/[\u064b-\u065f\u0670\u0640]/g, '')
       .replace(/[أإآ]/g, 'ا')
-      .replace(/ى/g, 'ي')
+      .replace(/ى/g, 'ي').replace(/ة/g, 'ه')
       .toLowerCase()
     value += normalized
     for (let unit = 0; unit < normalized.length; unit++) offsets.push(index)
@@ -208,3 +208,4 @@ export function detectRiskRules(
   }
   return hits
 }
+
