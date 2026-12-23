@@ -320,7 +320,7 @@ export default {
       .eq('jurisdiction', 'EG')
       .eq('is_current', true)
       .is('embedding', null)
-      .limit(100)
+      .limit(16)
     if (articleLookupError) {
       console.warn('ask-contract: legal article embedding lookup failed')
     } else if (missingArticles?.length) {
@@ -398,3 +398,4 @@ export default {
     }
   }),
 }
+

@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../app/app_language.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/jpeg_pdf_builder.dart';
 
 const _maxFileSizeBytes = 25 * 1024 * 1024;
 const _allowedExtensions = [
@@ -92,8 +93,10 @@ class _AddContractScreenState extends State<AddContractScreen> {
   final _titleController = TextEditingController();
   final _textController = TextEditingController();
   ContractDraftFile? _file;
+  final List<Uint8List> _scannedPages = [];
   ContractCategory _category = ContractCategory.freelance;
   String? _activeMethod;
+  String? _pickingMethod;
   bool _isPicking = false;
   String? _error;
 
@@ -109,6 +112,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
   Future<void> _pickDocument() async {
     setState(() {
       _isPicking = true;
+      _pickingMethod = 'file';
       _error = null;
     });
     try {
@@ -128,6 +132,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
         return;
       }
       setState(() {
+        _scannedPages.clear();
         _file = ContractDraftFile(
           name: file.name,
           sizeBytes: size,
@@ -146,13 +151,19 @@ class _AddContractScreenState extends State<AddContractScreen> {
             : 'Could not open the file picker. Please try again.';
       });
     } finally {
-      if (mounted) setState(() => _isPicking = false);
+      if (mounted) {
+        setState(() {
+          _isPicking = false;
+          _pickingMethod = null;
+        });
+      }
     }
   }
 
   Future<void> _scanWithCamera() async {
     setState(() {
       _isPicking = true;
+      _pickingMethod = 'camera';
       _error = null;
     });
     try {
@@ -162,19 +173,39 @@ class _AddContractScreenState extends State<AddContractScreen> {
       );
       if (photo == null || !mounted) return;
       final bytes = await photo.readAsBytes();
-      if (bytes.length > _maxFileSizeBytes) {
+      final startingNewScan = _activeMethod != 'camera';
+      final scannedBytes = startingNewScan
+          ? bytes.length
+          : _scannedPages.fold<int>(0, (total, page) => total + page.length) +
+                bytes.length;
+      if (scannedBytes > _maxFileSizeBytes) {
         setState(() {
           _error = _isArabic
-              ? 'الصورة أكبر من 25 ميجابايت. صوّرها بجودة أقل.'
-              : 'The photo is over 25 MB. Retake it at a lower quality.';
+              ? 'حجم الصفحات تعدى 25 ميجابايت. ارفعها كملف PDF أصغر.'
+              : 'The captured pages exceed 25 MB. Use a smaller PDF.';
+        });
+        return;
+      }
+      final pages = startingNewScan
+          ? <Uint8List>[bytes]
+          : [..._scannedPages, bytes];
+      final pdf = buildJpegPdf(pages);
+      if (pdf.length > _maxFileSizeBytes) {
+        setState(() {
+          _error = _isArabic
+              ? 'ملف المسح تعدى 25 ميجابايت. صوّر بجودة أقل أو ارفع PDF أصغر.'
+              : 'The scan PDF exceeds 25 MB. Retake at lower quality or import a smaller PDF.';
         });
         return;
       }
       setState(() {
+        _scannedPages
+          ..clear()
+          ..addAll(pages);
         _file = ContractDraftFile(
-          name: 'contract_scan_${DateTime.now().millisecondsSinceEpoch}.jpg',
-          sizeBytes: bytes.length,
-          bytes: bytes,
+          name: 'contract_scan_${DateTime.now().millisecondsSinceEpoch}.pdf',
+          sizeBytes: pdf.length,
+          bytes: pdf,
         );
         _activeMethod = 'camera';
         if (_titleController.text.trim().isEmpty) {
@@ -182,6 +213,13 @@ class _AddContractScreenState extends State<AddContractScreen> {
               ? 'عقد ممسوح بالكاميرا'
               : 'Camera scan';
         }
+      });
+    } on FormatException {
+      if (!mounted) return;
+      setState(() {
+        _error = _isArabic
+            ? 'تعذر تجهيز الصور كملف PDF. صوّر الصفحات بالكاميرا وحاول تاني.'
+            : 'Could not prepare the scans as a PDF. Retake the pages and try again.';
       });
     } catch (_) {
       if (!mounted) return;
@@ -191,7 +229,12 @@ class _AddContractScreenState extends State<AddContractScreen> {
             : 'Could not open the camera. Check its permission and try again.';
       });
     } finally {
-      if (mounted) setState(() => _isPicking = false);
+      if (mounted) {
+        setState(() {
+          _isPicking = false;
+          _pickingMethod = null;
+        });
+      }
     }
   }
 
@@ -199,6 +242,16 @@ class _AddContractScreenState extends State<AddContractScreen> {
     setState(() {
       _activeMethod = 'paste';
       _file = null;
+      _scannedPages.clear();
+      _error = null;
+    });
+  }
+
+  void _clearScannedPages() {
+    setState(() {
+      _scannedPages.clear();
+      _file = null;
+      _activeMethod = null;
       _error = null;
     });
   }
@@ -302,7 +355,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
                         ? 'PDF أو DOCX أو TXT حتى 25 ميجابايت'
                         : 'Import PDF or DOCX up to 25 MB',
                     selected: _activeMethod == 'file',
-                    busy: _isPicking && _activeMethod == 'file',
+                    busy: _pickingMethod == 'file',
                     onTap: _isPicking ? null : _pickDocument,
                   ),
                   const SizedBox(height: 10),
@@ -312,10 +365,14 @@ class _AddContractScreenState extends State<AddContractScreen> {
                         ? 'مسح بالكاميرا (OCR)'
                         : 'Scan with camera (OCR)',
                     subtitle: ar
-                        ? 'صوّر صفحة واحدة؛ للعقد متعدد الصفحات استخدم PDF.'
-                        : 'Capture one page; use a PDF for multi-page contracts.',
+                        ? _scannedPages.isEmpty
+                              ? 'صوّر صفحات العقد واحدة واحدة، وهتتحفظ كملف PDF واحد.'
+                              : 'تم تصوير ${_scannedPages.length} صفحة. اضغط لإضافة صفحة أخرى.'
+                        : _scannedPages.isEmpty
+                        ? 'Capture each page; they are saved together as one PDF.'
+                        : '${_scannedPages.length} page(s) captured. Tap to add another.',
                     selected: _activeMethod == 'camera',
-                    busy: _isPicking && _activeMethod == 'camera',
+                    busy: _pickingMethod == 'camera',
                     onTap: _isPicking ? null : _scanWithCamera,
                   ),
                   const SizedBox(height: 10),
@@ -326,7 +383,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
                         ? 'انسخ البنود من بريد أو موقع'
                         : 'Copy clauses directly from email or web',
                     selected: _activeMethod == 'paste',
-                    onTap: _openPasteForm,
+                    onTap: _isPicking ? null : _openPasteForm,
                   ),
                   if (_file != null) ...[
                     const SizedBox(height: 18),
@@ -358,6 +415,35 @@ class _AddContractScreenState extends State<AddContractScreen> {
                               ],
                             ),
                             const SizedBox(height: 14),
+                            if (_activeMethod == 'camera') ...[
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.layers_outlined,
+                                    size: 18,
+                                    color: AppColors.secondaryInk,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      ar
+                                          ? '${_scannedPages.length} صفحة في ملف PDF واحد'
+                                          : '${_scannedPages.length} pages in one PDF',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _clearScannedPages,
+                                    child: Text(
+                                      ar ? 'مسح الصفحات' : 'Clear pages',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                            ],
                             _metadataFields(),
                           ],
                         ),
