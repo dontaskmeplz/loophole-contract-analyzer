@@ -19,6 +19,9 @@ class ContractRecord {
     required this.createdAt,
     required this.riskScore,
     required this.analysis,
+    this.storagePath,
+    this.originalFilename,
+    this.mimeType,
   });
 
   final String id;
@@ -29,6 +32,9 @@ class ContractRecord {
   final DateTime? createdAt;
   final int? riskScore;
   final Map<String, dynamic> analysis;
+  final String? storagePath;
+  final String? originalFilename;
+  final String? mimeType;
 
   factory ContractRecord.fromMap(Map<String, dynamic> row) => ContractRecord(
     id: row['id'] as String,
@@ -41,6 +47,9 @@ class ContractRecord {
     analysis: row['analysis'] is Map
         ? Map<String, dynamic>.from(row['analysis'] as Map)
         : const {},
+    storagePath: row['storage_path'] as String?,
+    originalFilename: row['original_filename'] as String?,
+    mimeType: row['mime_type'] as String?,
   );
 }
 
@@ -51,7 +60,7 @@ class ContractRepository {
     final rows = await SupabaseConfig.client
         .from('contracts')
         .select(
-          'id,title,category,status,source_type,created_at,risk_score,analysis',
+          'id,title,category,status,source_type,created_at,risk_score,analysis,storage_path,original_filename,mime_type',
         )
         .order('created_at', ascending: false)
         .limit(50);
@@ -65,7 +74,7 @@ class ContractRepository {
     final row = await SupabaseConfig.client
         .from('contracts')
         .select(
-          'id,title,category,status,source_type,created_at,risk_score,analysis',
+          'id,title,category,status,source_type,created_at,risk_score,analysis,storage_path,original_filename,mime_type',
         )
         .eq('id', id)
         .single();
@@ -81,6 +90,12 @@ class ContractRepository {
       throw const FormatException('The contract could not be deleted.');
     }
   }
+
+  static Future<String> createPreviewUrl(String storagePath) => SupabaseConfig
+      .client
+      .storage
+      .from('contracts')
+      .createSignedUrl(storagePath, 900);
 
   static Future<void> save(
     ContractDraft draft, {

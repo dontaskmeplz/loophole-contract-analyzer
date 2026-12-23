@@ -6,6 +6,7 @@ import '../../core/services/contract_repository.dart';
 import '../../core/theme/app_theme.dart';
 import 'ask_contract_screen.dart';
 import 'clause_breakdown_screen.dart';
+import 'contract_document_preview.dart';
 
 class ContractDetailScreen extends StatefulWidget {
   const ContractDetailScreen({
@@ -26,6 +27,7 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
   bool _isAnalyzing = false;
   bool _isDeleting = false;
   String? _error;
+  late Future<String>? _sourceUrl;
 
   bool get _isArabic => widget.language.isArabic;
 
@@ -47,6 +49,9 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
   void initState() {
     super.initState();
     _contract = widget.contract;
+    _sourceUrl = _contract.storagePath == null
+        ? null
+        : ContractRepository.createPreviewUrl(_contract.storagePath!);
   }
 
   @override
@@ -212,6 +217,18 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
           children: [
+            if (_sourceUrl != null &&
+                _contract.sourceType == 'file' &&
+                (_contract.mimeType == 'application/pdf' ||
+                    _contract.mimeType?.startsWith('image/') == true)) ...[
+              ContractDocumentPreview(
+                sourceUrl: _sourceUrl!,
+                fileName: _contract.originalFilename ?? _contract.title,
+                mimeType: _contract.mimeType,
+                isArabic: ar,
+              ),
+              const SizedBox(height: 18),
+            ],
             if (isReady) ...[
               _RiskOverviewCard(
                 contract: _contract,

@@ -490,15 +490,6 @@ class _AddContractScreenState extends State<AddContractScreen> {
   Widget _pasteForm() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _FieldLabel(text: _isArabic ? 'اسم العقد' : 'Contract name'),
-      TextField(
-        controller: _titleController,
-        decoration: InputDecoration(
-          hintText: _isArabic ? 'اسم واضح للعقد' : 'Give this contract a name',
-        ),
-        maxLength: 200,
-      ),
-      const SizedBox(height: 12),
       _metadataFields(),
       const SizedBox(height: 12),
       _FieldLabel(text: _isArabic ? 'نص العقد' : 'Contract text'),
@@ -520,20 +511,18 @@ class _AddContractScreenState extends State<AddContractScreen> {
   Widget _metadataFields() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (_file == null) ...[
-        _FieldLabel(text: _isArabic ? 'اسم العقد' : 'Contract name'),
-        TextField(
-          controller: _titleController,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            hintText: _isArabic
-                ? 'اسم واضح للعقد'
-                : 'Give this contract a name',
-          ),
-          maxLength: 200,
+      _FieldLabel(
+        text: _isArabic ? 'اسم العقد / التحليل' : 'Contract / analysis name',
+      ),
+      TextField(
+        controller: _titleController,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(
+          hintText: _isArabic ? 'اسم واضح للعقد' : 'Give this contract a name',
         ),
-        const SizedBox(height: 12),
-      ],
+        maxLength: 200,
+      ),
+      const SizedBox(height: 12),
       _FieldLabel(text: _isArabic ? 'نوع العقد' : 'Contract type'),
       DropdownButtonFormField<ContractCategory>(
         initialValue: _category,
