@@ -81,7 +81,7 @@ class _LoopholeAppState extends State<LoopholeApp> {
         child: child!,
       ),
       home: _isInitializing
-          ? StartupScreen(language: _language, onLanguageChanged: _setLanguage)
+          ? StartupScreen(language: _language)
           : _hasStarted
           ? AppShell(
               language: _language,

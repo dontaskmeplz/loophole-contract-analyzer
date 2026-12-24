@@ -5,6 +5,6 @@
     <item
         android:drawable="@drawable/launch_mark"
         android:gravity="center"
-        android:height="112dp"
-        android:width="112dp" />
+        android:height="144dp"
+        android:width="144dp" />
 </layer-list>
