@@ -15,7 +15,7 @@ class StartupScreen extends StatelessWidget {
         : 'Getting things ready...';
 
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: Padding(

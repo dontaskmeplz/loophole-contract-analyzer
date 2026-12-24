@@ -1,42 +1,38 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
+  static const navy = Color(0xFF1D3557);
+  static const steel = Color(0xFF457B9D);
+  static const aqua = Color(0xFFA8DADC);
+  static const honeydew = Color(0xFFF1FAEE);
+  static const imperialRed = Color(0xFFE63946);
+
   static bool _isDarkMode = false;
 
   static void setDarkMode(bool value) => _isDarkMode = value;
 
   static bool get isDarkMode => _isDarkMode;
 
-  static Color get ink =>
-      _isDarkMode ? const Color(0xFFF4F4F5) : const Color(0xFF111113);
-  static Color get secondaryInk =>
-      _isDarkMode ? const Color(0xFFD4D4D8) : const Color(0xFF52525B);
-  static Color get mutedInk =>
-      _isDarkMode ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
-  static Color get border =>
-      _isDarkMode ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7);
-  static Color get white =>
-      _isDarkMode ? const Color(0xFF18181B) : const Color(0xFFFFFFFF);
+  static Color get ink => _isDarkMode ? honeydew : navy;
+  static Color get secondaryInk => _isDarkMode ? aqua : const Color(0xFF334E6E);
+  static Color get mutedInk => _isDarkMode ? aqua : steel;
+  static Color get border => _isDarkMode ? steel : const Color(0xFFC1D5D8);
+  static Color get white => _isDarkMode ? navy : const Color(0xFFFFFFFF);
   static Color get background =>
-      _isDarkMode ? const Color(0xFF101013) : const Color(0xFFFFFFFF);
-  static Color get surface =>
-      _isDarkMode ? const Color(0xFF27272A) : const Color(0xFFF8F8FA);
-  static Color get softSurface =>
-      _isDarkMode ? const Color(0xFF202024) : const Color(0xFFF2F2F5);
-  static Color get red =>
-      _isDarkMode ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
-  static Color get amber =>
-      _isDarkMode ? const Color(0xFFFCD34D) : const Color(0xFFB45309);
-  static Color get green =>
-      _isDarkMode ? const Color(0xFF6EE7B7) : const Color(0xFF047857);
+      _isDarkMode ? const Color(0xFF10243A) : honeydew;
+  static Color get surface => _isDarkMode ? navy : const Color(0xFFE5F0E3);
+  static Color get softSurface => _isDarkMode ? const Color(0xFF2A4B6C) : aqua;
+  static Color get red => imperialRed;
+  static Color get amber => _isDarkMode ? aqua : navy;
+  static Color get green => _isDarkMode ? aqua : steel;
   static Color get errorBackground =>
-      _isDarkMode ? const Color(0xFF3F1D22) : const Color(0xFFFEF2F2);
+      red.withValues(alpha: _isDarkMode ? 0.2 : 0.1);
   static Color get errorBorder =>
-      _isDarkMode ? const Color(0xFF7F1D1D) : const Color(0xFFFECACA);
+      red.withValues(alpha: _isDarkMode ? 0.55 : 0.35);
   static Color get warningBackground =>
-      _isDarkMode ? const Color(0xFF3A2A10) : const Color(0xFFFFFBEB);
+      (_isDarkMode ? steel : aqua).withValues(alpha: _isDarkMode ? 0.35 : 0.38);
   static Color get successBackground =>
-      _isDarkMode ? const Color(0xFF12352B) : const Color(0xFFECFDF5);
+      steel.withValues(alpha: _isDarkMode ? 0.35 : 0.14);
 }
 
 abstract final class AppTheme {
@@ -52,12 +48,26 @@ abstract final class AppTheme {
         ).copyWith(
           primary: AppColors.ink,
           onPrimary: AppColors.white,
+          primaryContainer: AppColors.softSurface,
+          onPrimaryContainer: AppColors.ink,
           surface: AppColors.white,
           onSurface: AppColors.ink,
-          secondary: AppColors.secondaryInk,
+          secondary: AppColors.green,
           onSecondary: AppColors.white,
+          secondaryContainer: AppColors.softSurface,
+          onSecondaryContainer: AppColors.ink,
+          tertiary: AppColors.aqua,
+          onTertiary: AppColors.navy,
+          tertiaryContainer: AppColors.aqua,
+          onTertiaryContainer: AppColors.navy,
           error: AppColors.red,
-          onError: AppColors.white,
+          onError: AppColors.navy,
+          errorContainer: AppColors.errorBackground,
+          onErrorContainer: AppColors.red,
+          outline: AppColors.border,
+          outlineVariant: AppColors.border,
+          surfaceContainerLow: AppColors.surface,
+          surfaceContainer: AppColors.softSurface,
         );
 
     return ThemeData(

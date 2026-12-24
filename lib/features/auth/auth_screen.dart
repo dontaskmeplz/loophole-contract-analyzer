@@ -588,11 +588,13 @@ class _MessageNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? AppColors.red : const Color(0xFF047857);
+    final color = isError ? AppColors.red : AppColors.green;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isError ? const Color(0xFFFFF4F2) : const Color(0xFFECFDF5),
+        color: isError
+            ? AppColors.errorBackground
+            : AppColors.successBackground,
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: color.withValues(alpha: 0.45)),
       ),

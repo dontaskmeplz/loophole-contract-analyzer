@@ -147,7 +147,7 @@ class _ClausePreview extends StatelessWidget {
             _StatusPill(
               text: isArabic ? 'علامة حمراء' : 'Red flag',
               color: AppColors.red,
-              background: const Color(0xFFFEF2F2),
+              background: AppColors.errorBackground,
             ),
           ],
         ),

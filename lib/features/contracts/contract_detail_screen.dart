@@ -371,7 +371,7 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
     final statusColor = switch (status) {
       'ready' => AppColors.green,
       'failed' => AppColors.red,
-      'processing' || 'queued' => const Color(0xFFB54708),
+      'processing' || 'queued' => AppColors.amber,
       _ => AppColors.ink,
     };
     final risk = _contract.riskScore;
@@ -380,7 +380,7 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
         : risk >= 70
         ? AppColors.red
         : risk >= 40
-        ? const Color(0xFFB54708)
+        ? AppColors.amber
         : AppColors.green;
     return Card(
       child: Padding(
@@ -787,7 +787,7 @@ class _ErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    color: const Color(0xFFFFF4F2),
+    color: AppColors.errorBackground,
     child: Padding(
       padding: const EdgeInsets.all(13),
       child: Row(

@@ -205,10 +205,10 @@ class _ClauseCard extends StatelessWidget {
     final evidence = point['evidence'] as String?;
     final page = point['page_number'] as int?;
     final ruleId = point['risk_rule_id'] as String?;
-    final color = isRisk ? AppColors.red : const Color(0xFFB45309);
+    final color = isRisk ? AppColors.red : AppColors.amber;
     final background = isRisk
-        ? const Color(0xFFFEF2F2)
-        : const Color(0xFFFFFBEB);
+        ? AppColors.errorBackground
+        : AppColors.warningBackground;
     final label = isRisk
         ? (isArabic ? 'علامة حمراء' : 'Red flag')
         : (isArabic ? 'راجع البند' : 'Needs review');

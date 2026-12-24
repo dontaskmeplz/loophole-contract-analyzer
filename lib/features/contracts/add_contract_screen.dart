@@ -861,7 +861,7 @@ class _ErrorNote extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: const Color(0xFFFEF2F2),
+      color: AppColors.errorBackground,
       borderRadius: BorderRadius.circular(8),
       border: Border.all(color: AppColors.errorBorder),
     ),
