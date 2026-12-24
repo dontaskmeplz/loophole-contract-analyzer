@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/app_language.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/image_pages_pdf.dart';
 import '../../core/utils/jpeg_pdf_builder.dart';
 
 const _maxFileSizeBytes = 25 * 1024 * 1024;
@@ -93,11 +95,13 @@ class _AddContractScreenState extends State<AddContractScreen> {
   final _titleController = TextEditingController();
   final _textController = TextEditingController();
   ContractDraftFile? _file;
+  final List<ContractDraftFile> _importedImages = [];
   final List<Uint8List> _scannedPages = [];
   ContractCategory _category = ContractCategory.freelance;
   String? _activeMethod;
   String? _pickingMethod;
   bool _isPicking = false;
+  bool _isPreparing = false;
   String? _error;
 
   bool get _isArabic => widget.language.isArabic;
@@ -116,31 +120,86 @@ class _AddContractScreenState extends State<AddContractScreen> {
       _error = null;
     });
     try {
-      final file = await FilePicker.pickFile(
-        dialogTitle: _isArabic ? 'اختيار ملف العقد' : 'Choose a contract file',
+      final files = await FilePicker.pickFiles(
+        dialogTitle: _isArabic
+            ? 'اختيار ملف أو صور العقد'
+            : 'Choose a contract file or images',
         type: FileType.custom,
         allowedExtensions: _allowedExtensions,
       );
-      if (file == null || !mounted) return;
-      final size = file.lengthSync() ?? await file.length();
-      if (size == null || size > _maxFileSizeBytes) {
+      if (files.isEmpty || !mounted) return;
+      final selected = <ContractDraftFile>[];
+      var totalBytes = 0;
+      for (final file in files) {
+        final size = file.lengthSync() ?? await file.length();
+        if (size == null || size <= 0) {
+          if (mounted)
+            setState(
+              () => _error = _isArabic
+                  ? 'تعذر قراءة حجم أحد الملفات.'
+                  : 'Could not read the size of a selected file.',
+            );
+          return;
+        }
+        totalBytes += size;
+        selected.add(
+          ContractDraftFile(
+            name: file.name,
+            sizeBytes: size,
+            platformFile: file,
+          ),
+        );
+      }
+      if (!mounted) return;
+      final imagesOnly = selected.every((file) => _isImageFile(file.name));
+      if (selected.length > 1 && !imagesOnly) {
+        setState(
+          () => _error = _isArabic
+              ? 'اختار صور فقط عند اختيار أكثر من ملف، أو اختار مستندًا واحدًا.'
+              : 'Choose only images for multiple pages, or choose one document.',
+        );
+        return;
+      }
+      final existing = imagesOnly ? _importedImages : <ContractDraftFile>[];
+      final combinedBytes =
+          totalBytes +
+          existing.fold<int>(0, (sum, file) => sum + file.sizeBytes);
+      if (combinedBytes > _maxFileSizeBytes) {
         setState(() {
           _error = _isArabic
-              ? 'الحد الأقصى لحجم الملف 25 ميجابايت.'
-              : 'The maximum file size is 25 MB.';
+              ? 'الحد الأقصى لحجم الصور أو الملف 25 ميجابايت.'
+              : 'The combined file size must be 25 MB or less.';
         });
         return;
       }
+      if (imagesOnly) {
+        final loaded = <ContractDraftFile>[];
+        for (final image in selected) {
+          final bytes = await image.readAsBytes();
+          loaded.add(
+            ContractDraftFile(
+              name: image.name,
+              sizeBytes: bytes.length,
+              bytes: bytes,
+            ),
+          );
+        }
+        if (!mounted) return;
+        selected
+          ..clear()
+          ..addAll(loaded);
+      }
       setState(() {
         _scannedPages.clear();
-        _file = ContractDraftFile(
-          name: file.name,
-          sizeBytes: size,
-          platformFile: file,
-        );
-        _activeMethod = 'file';
+        if (imagesOnly) {
+          _setImportedImages([...existing, ...selected]);
+        } else {
+          _importedImages.clear();
+          _file = selected.single;
+          _activeMethod = 'file';
+        }
         if (_titleController.text.trim().isEmpty) {
-          _titleController.text = _titleFromFileName(file.name);
+          _titleController.text = _titleFromFileName(selected.first.name);
         }
       });
     } catch (_) {
@@ -158,6 +217,46 @@ class _AddContractScreenState extends State<AddContractScreen> {
         });
       }
     }
+  }
+
+  bool _isImageFile(String name) => const {
+    'png',
+    'jpg',
+    'jpeg',
+    'webp',
+  }.contains(name.split('.').last.toLowerCase());
+
+  void _setImportedImages(List<ContractDraftFile> images) {
+    _importedImages
+      ..clear()
+      ..addAll(images);
+    if (images.isEmpty) {
+      _file = null;
+      _activeMethod = null;
+    } else {
+      _activeMethod = 'file';
+      _file = images.length == 1
+          ? images.first
+          : ContractDraftFile(
+              name: 'contract_images.pdf',
+              sizeBytes: images.fold<int>(
+                0,
+                (sum, file) => sum + file.sizeBytes,
+              ),
+            );
+    }
+  }
+
+  void _moveImage(int index, int offset) {
+    final images = [..._importedImages];
+    final image = images.removeAt(index);
+    images.insert(index + offset, image);
+    setState(() => _setImportedImages(images));
+  }
+
+  void _removeImage(int index) {
+    final images = [..._importedImages]..removeAt(index);
+    setState(() => _setImportedImages(images));
   }
 
   Future<void> _scanWithCamera() async {
@@ -199,6 +298,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
         return;
       }
       setState(() {
+        _importedImages.clear();
         _scannedPages
           ..clear()
           ..addAll(pages);
@@ -242,6 +342,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
     setState(() {
       _activeMethod = 'paste';
       _file = null;
+      _importedImages.clear();
       _scannedPages.clear();
       _error = null;
     });
@@ -256,7 +357,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
     });
   }
 
-  void _continue() {
+  Future<void> _continue() async {
     final pastedText = _textController.text.trim();
     final isPaste = _activeMethod == 'paste';
     if (isPaste && pastedText.isEmpty) {
@@ -276,6 +377,52 @@ class _AddContractScreenState extends State<AddContractScreen> {
       return;
     }
 
+    var file = _file;
+    if (_importedImages.length > 1) {
+      setState(() {
+        _isPicking = true;
+        _isPreparing = true;
+        _error = null;
+      });
+      try {
+        final pages = <Uint8List>[];
+        for (final image in _importedImages) {
+          pages.add(await image.readAsBytes());
+        }
+        final pdf = await compute(buildImagePagesPdf, pages);
+        if (!mounted) return;
+        if (pdf.length > _maxFileSizeBytes) {
+          setState(
+            () => _error = _isArabic
+                ? 'ملف PDF الناتج أكبر من 25 ميجابايت. قلل عدد الصور أو حجمها.'
+                : 'The resulting PDF exceeds 25 MB. Use fewer or smaller images.',
+          );
+          return;
+        }
+        file = ContractDraftFile(
+          name: 'contract_images_${DateTime.now().millisecondsSinceEpoch}.pdf',
+          sizeBytes: pdf.length,
+          bytes: pdf,
+        );
+      } catch (_) {
+        if (mounted) {
+          setState(
+            () => _error = _isArabic
+                ? 'تعذر تجميع الصور. تأكد أنها صور JPG أو PNG أو WebP سليمة وحاول تاني.'
+                : 'Could not combine the images. Check that the JPG, PNG, or WebP files are readable and try again.',
+          );
+        }
+        return;
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isPicking = false;
+            _isPreparing = false;
+          });
+        }
+      }
+    }
+    if (!mounted) return;
     final title = _titleController.text.trim().isNotEmpty
         ? _titleController.text.trim()
         : _isArabic
@@ -285,7 +432,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
       ContractDraft(
         title: title,
         category: _category,
-        file: isPaste ? null : _file,
+        file: isPaste ? null : file,
         pastedText: isPaste ? pastedText : null,
       ),
     );
@@ -348,12 +495,10 @@ class _AddContractScreenState extends State<AddContractScreen> {
                 children: [
                   _ImportOption(
                     icon: Icons.upload_file_outlined,
-                    title: ar
-                        ? 'رفع ملف (PDF / Word)'
-                        : 'Upload file (PDF / Word)',
+                    title: ar ? 'رفع ملف أو صور' : 'Upload file or images',
                     subtitle: ar
-                        ? 'PDF أو DOCX أو TXT حتى 25 ميجابايت'
-                        : 'Import PDF or DOCX up to 25 MB',
+                        ? 'اختار مستندًا واحدًا أو عدة صور، حتى 25 ميجابايت'
+                        : 'Choose one document or multiple images, up to 25 MB',
                     selected: _activeMethod == 'file',
                     busy: _pickingMethod == 'file',
                     onTap: _isPicking ? null : _pickDocument,
@@ -400,7 +545,11 @@ class _AddContractScreenState extends State<AddContractScreen> {
                                 const SizedBox(width: 9),
                                 Expanded(
                                   child: Text(
-                                    _file!.name,
+                                    _importedImages.length > 1
+                                        ? (ar
+                                              ? '${_importedImages.length} صور'
+                                              : '${_importedImages.length} images')
+                                        : _file!.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context)
@@ -415,6 +564,10 @@ class _AddContractScreenState extends State<AddContractScreen> {
                               ],
                             ),
                             const SizedBox(height: 14),
+                            if (_importedImages.isNotEmpty) ...[
+                              _importedImageList(),
+                              const SizedBox(height: 12),
+                            ],
                             if (_activeMethod == 'camera') ...[
                               Row(
                                 children: [
@@ -480,12 +633,62 @@ class _AddContractScreenState extends State<AddContractScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: Text(ar ? 'حفظ العقد' : 'Save contract'),
+            child: _isPreparing
+                ? Text(ar ? 'جاري تجميع الصور...' : 'Combining images...')
+                : Text(ar ? 'حفظ العقد' : 'Save contract'),
           ),
         ),
       ),
     );
   }
+
+  Widget _importedImageList() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        _isArabic
+            ? 'ترتيب الصفحات. استخدم الأسهم للترتيب، أو ارفع صورًا إضافية.'
+            : 'Page order. Use the arrows to reorder, or upload more images.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      for (var index = 0; index < _importedImages.length; index++)
+        Row(
+          children: [
+            Text('${index + 1}.'),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _importedImages[index].name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            IconButton(
+              tooltip: _isArabic ? 'لأعلى' : 'Move up',
+              onPressed: !_isPicking && index > 0
+                  ? () => _moveImage(index, -1)
+                  : null,
+              icon: const Icon(Icons.keyboard_arrow_up_rounded),
+              visualDensity: VisualDensity.compact,
+            ),
+            IconButton(
+              tooltip: _isArabic ? 'لأسفل' : 'Move down',
+              onPressed: !_isPicking && index < _importedImages.length - 1
+                  ? () => _moveImage(index, 1)
+                  : null,
+              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+              visualDensity: VisualDensity.compact,
+            ),
+            IconButton(
+              tooltip: _isArabic ? 'حذف الصورة' : 'Remove image',
+              onPressed: _isPicking ? null : () => _removeImage(index),
+              icon: const Icon(Icons.close_rounded),
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
+    ],
+  );
 
   Widget _pasteForm() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
