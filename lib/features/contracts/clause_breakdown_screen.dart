@@ -203,15 +203,24 @@ class _ClauseCard extends StatelessWidget {
         (isArabic ? 'بند بدون عنوان' : 'Untitled clause');
     final detail = point['detail'] as String? ?? '';
     final evidence = point['evidence'] as String?;
-    final page = point['page_number'] as int?;
-    final ruleId = point['risk_rule_id'] as String?;
-    final color = isRisk ? AppColors.red : AppColors.amber;
+    final rawPage = point['page_number'];
+    final page = rawPage is int && rawPage > 0 ? rawPage : null;
+    final isReview = const {'payment', 'term', 'termination'}.contains(kind);
+    final color = isRisk
+        ? AppColors.red
+        : isReview
+        ? AppColors.amber
+        : AppColors.secondaryInk;
     final background = isRisk
         ? AppColors.errorBackground
-        : AppColors.warningBackground;
+        : isReview
+        ? AppColors.warningBackground
+        : AppColors.softSurface;
     final label = isRisk
         ? (isArabic ? 'علامة حمراء' : 'Red flag')
-        : (isArabic ? 'راجع البند' : 'Needs review');
+        : isReview
+        ? (isArabic ? 'راجع البند' : 'Needs review')
+        : (isArabic ? 'معلومة' : 'Information');
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -246,36 +255,6 @@ class _ClauseCard extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Text(detail, style: Theme.of(context).textTheme.bodyMedium),
           ),
-          if (isRisk) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: color),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isArabic ? 'سبب التنبيه' : 'Why it was flagged',
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    detail,
-                    style: TextStyle(color: color, fontSize: 12, height: 1.45),
-                  ),
-                ],
-              ),
-            ),
-          ],
           if (evidence != null && evidence.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
@@ -293,15 +272,12 @@ class _ClauseCard extends StatelessWidget {
               ),
             ),
           ],
-          if (page != null || ruleId != null) ...[
+          if (page != null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                [
-                  if (page != null) '${isArabic ? 'صفحة' : 'Page'} $page',
-                  if (ruleId != null) ruleId,
-                ].join(' · '),
+                '${isArabic ? 'صفحة' : 'Page'} $page',
                 style: Theme.of(context).textTheme.labelSmall
                     ?.copyWith(color: AppColors.mutedInk),
               ),

@@ -71,10 +71,16 @@ class ContractAiRepository {
         : null;
   }
 
-  static Future<Map<String, dynamic>> analyze(String contractId) async {
+  static Future<Map<String, dynamic>> analyze(
+    String contractId, {
+    bool forceReanalysis = false,
+  }) async {
     final response = await SupabaseConfig.client.functions.invoke(
       'ingest-contract',
-      body: {'contract_id': contractId},
+      body: {
+        'contract_id': contractId,
+        if (forceReanalysis) 'force_reanalysis': true,
+      },
     );
     if (response.data is Map) {
       return Map<String, dynamic>.from(response.data as Map);

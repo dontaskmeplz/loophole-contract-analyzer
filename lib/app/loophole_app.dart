@@ -33,8 +33,11 @@ class _LoopholeAppState extends State<LoopholeApp> {
     try {
       final preferences = await SharedPreferences.getInstance();
       _isDarkMode = preferences.getBool('loophole_dark_mode') ?? false;
+      _language = preferences.getString('loophole_language') == 'arabic'
+          ? AppLanguage.arabic
+          : AppLanguage.english;
     } catch (error) {
-      debugPrint('Theme preference load failed: $error');
+      debugPrint('App preference load failed: $error');
     }
     try {
       await (widget.initializeSupabase ?? SupabaseConfig.initialize)();
@@ -51,8 +54,14 @@ class _LoopholeAppState extends State<LoopholeApp> {
     });
   }
 
-  void _setLanguage(AppLanguage language) {
+  Future<void> _setLanguage(AppLanguage language) async {
     setState(() => _language = language);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString('loophole_language', language.name);
+    } catch (error) {
+      debugPrint('Language preference save failed: $error');
+    }
   }
 
   Future<void> _setDarkMode(bool value) async {

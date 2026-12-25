@@ -39,20 +39,12 @@ export default {
     }
     if (!contract) return json({ error: 'Contract not found.' }, 404)
 
-    const { error: storageError } = await context.supabaseAdmin.storage
-      .from('contracts')
-      .remove([contract.storage_path])
-    if (storageError) {
-      console.error('delete-contract: storage removal failed', storageError)
-      return json({ error: 'Could not remove the stored contract file.' }, 502)
-    }
-
     const { data: deleted, error: deleteError } = await context.supabaseAdmin
       .from('contracts')
       .delete()
       .eq('id', contract.id)
       .eq('user_id', userId)
-      .select('id')
+      .select('id, storage_path')
       .maybeSingle()
 
     if (deleteError) {
@@ -60,6 +52,14 @@ export default {
       return json({ error: 'Could not remove this contract record.' }, 500)
     }
     if (!deleted) return json({ error: 'Contract not found.' }, 404)
+
+    const { error: storageError } = await context.supabaseAdmin.storage
+      .from('contracts')
+      .remove([deleted.storage_path])
+    if (storageError) {
+      console.error('delete-contract: storage removal failed after DB delete', storageError)
+      return json({ deleted: true, storage_cleanup_pending: true })
+    }
 
     return json({ deleted: true })
   }),

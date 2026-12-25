@@ -1,5 +1,13 @@
 import { withSupabase } from 'npm:@supabase/server@1'
 import { detectRiskRules } from './risk_rules.ts'
+import {
+  applyClaimStatusFilter,
+  contractFailurePatch,
+  mergeKeyPoints,
+  quotaLimitMessage,
+  riskScoreWithRuleMinimum,
+  statusAfterQuotaLimit,
+} from './ingest_contract_logic.ts'
 import { unzipSync } from 'npm:fflate@0.8.4'
 import { PDFDocument } from 'npm:pdf-lib@1.17.1'
 
@@ -18,6 +26,7 @@ const processingBudgetMs = 140_000
 
 type ContractRow = {
   id: string
+  user_id: string
   title: string
   source_type: 'file' | 'pasted_text'
   storage_path: string
@@ -555,7 +564,7 @@ async function createAnalysis(
     page_number: rule.page_number,
     risk_rule_id: rule.code,
   }))
-  const mergedKeyPoints = [...ruleKeyPoints, ...keyPoints].slice(0, 10)
+  const mergedKeyPoints = mergeKeyPoints(ruleKeyPoints, keyPoints)
   const ruleWarning = rules.length
     ? language === 'ar'
       ? `رصدت ${rules.length} علامة تستحق مراجعة بشرية؛ هذه قواعد تنبيه احترازية وليست حكماً قانونياً.`
@@ -563,7 +572,7 @@ async function createAnalysis(
     : ''
   return {
     summary: `${data.summary.slice(0, 7_000)}${ruleWarning ? `\n\n${ruleWarning}` : ''}`,
-    risk_score: rules.length ? Math.max(70, data.risk_score) : data.risk_score,
+    risk_score: riskScoreWithRuleMinimum(data.risk_score, rules),
     key_points: mergedKeyPoints,
     risk_rules: rules.map((rule) => ({
       id: rule.code,
@@ -683,9 +692,6 @@ async function createEmbeddings(
     if (!response?.ok) {
       throw new ProcessingError('Gemini is temporarily busy. Try again shortly.', 503)
     }
-    if (!response.ok) {
-      throw new ProcessingError('Could not prepare contract search right now.', 502)
-    }
     console.info(`ingest-contract: embedding batch ${batchNumber} completed`)
     const payload = await response.json()
     const values = payload?.embeddings
@@ -708,15 +714,16 @@ async function updateFailure(
   admin: { from: (table: string) => any },
   contractId: string,
   error: unknown,
+  previousStatus: string,
 ): Promise<void> {
   const message = error instanceof ProcessingError
     ? error.message
     : 'Contract analysis failed. Please try again.'
   try {
-    const { error: updateError } = await admin.from('contracts').update({
-      status: 'failed',
-      analysis: { error: message },
-    }).eq('id', contractId)
+    const { error: updateError } = await admin.from('contracts')
+      .update(contractFailurePatch(previousStatus, message))
+      .eq('id', contractId)
+      .eq('status', 'processing')
     if (updateError) console.error('ingest-contract: could not mark contract failed')
   } catch {
     // Keep the original function failure as the response.
@@ -744,7 +751,7 @@ export default {
   fetch: withSupabase({ auth: 'user' }, async (request, context) => {
     if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
 
-    let body: { contract_id?: unknown }
+    let body: { contract_id?: unknown; force_reanalysis?: unknown }
     try {
       body = await request.json()
     } catch {
@@ -769,7 +776,8 @@ export default {
       return json({ error: 'Could not load this contract.' }, 500)
     }
     if (!contract || contract.user_id !== userId) return json({ error: 'Contract not found.' }, 404)
-    if (contract.status === 'ready') {
+    const forceReanalysis = body.force_reanalysis === true
+    if (contract.status === 'ready' && !forceReanalysis) {
       return json({ status: 'ready', analysis: contract.analysis })
     }
 
@@ -783,9 +791,12 @@ export default {
       .from('contracts')
       .update({ status: 'processing' })
       .eq('id', contract.id)
-    claimQuery = contract.status === 'processing'
-      ? claimQuery.eq('status', 'processing').lt('updated_at', staleBefore)
-      : claimQuery.in('status', ['uploaded', 'failed'])
+    claimQuery = applyClaimStatusFilter(
+      claimQuery,
+      contract.status,
+      staleBefore,
+      forceReanalysis,
+    )
 
     const { data: claimed, error: claimError } = await claimQuery
       .select('id')
@@ -810,10 +821,10 @@ export default {
       return json({ error: 'Could not verify the daily AI limit.' }, 503)
     }
     if (usageAllowed !== true) {
-      const message = contract.analysis_language === 'ar'
-        ? 'وصلت للحد اليومي لتحليل العقود. حاول تاني بكرة.'
-        : 'You have reached today’s contract analysis limit. Try again tomorrow.'
-      await updateFailure(context.supabaseAdmin, contract.id, new ProcessingError(message, 429))
+      const message = quotaLimitMessage(contract.analysis_language)
+      await context.supabaseAdmin.from('contracts')
+        .update({ status: statusAfterQuotaLimit(contract.status) })
+        .eq('id', contract.id).eq('status', 'processing')
       return json({ error: message }, 429)
     }
 
@@ -930,13 +941,13 @@ export default {
         currentStage,
         error instanceof ProcessingError ? error.status : error instanceof Error ? error.name : 'unknown',
       )
-      await updateFailure(context.supabaseAdmin, contract.id, error)
+      await updateFailure(context.supabaseAdmin, contract.id, error, contract.status)
       await refundReservedUsage(context.supabaseAdmin, userId, reservedUsageDate)
       const status = error instanceof ProcessingError ? error.status : 502
       const message = error instanceof ProcessingError
         ? error.message
         : 'Contract analysis failed. Please try again.'
-      return json({ error: message, status: 'failed' }, status)
+      return json({ error: message, status: contract.status === 'ready' ? 'ready' : 'failed' }, status)
     } finally {
       if (geminiFile) await deleteGeminiFile(geminiFile, apiKey)
     }

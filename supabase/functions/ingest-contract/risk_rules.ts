@@ -118,7 +118,7 @@ const rules: Rule[] = [
       en: 'Review the restriction’s duration, geographic reach, and covered activities.',
     },
     patterns: [
-      /(?:عدم المنافسه|حظر المنافسه|حصريه|يمتنع عن المنافسه|لا يجوز له التعامل مع منافسين)/,
+      /(?:عدم المنافسه|حظر المنافسه|يمتنع عن المنافسه|لا يجوز له التعامل مع منافسين|(?<!(?:اختصاص|ولايه|قضائيه|سلطه|صلاحيه)(?:\s+\S+){0,2}\s(?:ال|و|ب)?)حصريه)/,
       /\b(?:non-compete|non compete|exclusive(?:ly)?(?!\s+jurisdiction)|exclusivity)\b/i,
     ],
   },

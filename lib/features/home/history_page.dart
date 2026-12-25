@@ -45,7 +45,7 @@ class HistoryPage extends StatelessWidget {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (error != null)
-          LoadError(message: error!, onRetry: onRetry)
+          LoadError(message: error!, onRetry: onRetry, language: language)
         else if (contracts.isEmpty)
           EmptyContractsCard(language: language, onUpload: onUpload)
         else

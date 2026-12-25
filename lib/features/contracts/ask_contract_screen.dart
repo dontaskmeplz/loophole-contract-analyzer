@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_language.dart';
 import '../../core/services/contract_ai_repository.dart';
@@ -116,6 +117,16 @@ class _AskContractScreenState extends State<AskContractScreen> {
         child: Column(
           children: [
             Divider(height: 1, color: AppColors.border),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+              color: AppColors.warningBackground,
+              child: Text(
+                ar ? 'الإجابات للمساعدة في فهم العقد وليست استشارة قانونية.' : 'Answers help explain the contract and are not legal advice.',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColors.secondaryInk),
+              ),
+            ),
             Expanded(
               child: ListView.builder(
                 controller: _scrollController,
@@ -201,11 +212,7 @@ class _AskContractScreenState extends State<AskContractScreen> {
                                 color: AppColors.white,
                               ),
                             )
-                          : Icon(
-                              ar
-                                  ? Icons.arrow_upward_rounded
-                                  : Icons.arrow_upward_rounded,
-                            ),
+                          : const Icon(Icons.arrow_upward_rounded),
                     ),
                   ),
                 ],
@@ -317,29 +324,78 @@ class _ChatBubble extends StatelessWidget {
                       runSpacing: 6,
                       children: answer.citations.map((citation) {
                         final label = citation.sourceType == 'law'
-                            ? '${citation.sourceTitle ?? (isArabic ? 'قانون' : 'Law')} · ${isArabic ? 'مادة' : 'Article'} ${citation.articleNumber ?? ''}'
+                            ? [
+                                citation.sourceTitle ??
+                                    (isArabic ? 'مرجع قانوني' : 'Legal source'),
+                                if (citation.articleNumber?.isNotEmpty == true)
+                                  '${isArabic ? 'مادة' : 'Article'} ${citation.articleNumber}',
+                              ].join(' · ')
                             : [
+                                if (citation.sourceTitle?.isNotEmpty == true)
+                                  citation.sourceTitle!
+                                else
+                                  (isArabic ? 'العقد' : 'Contract'),
                                 if (citation.clauseReference != null)
                                   '${isArabic ? 'بند' : 'Clause'} ${citation.clauseReference}',
-                                if (citation.pageNumber != null)
+                                if (citation.pageNumber != null &&
+                                    citation.pageNumber! > 0)
                                   '${isArabic ? 'صفحة' : 'Page'} ${citation.pageNumber}',
                               ].join(' · ');
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.white,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.secondaryInk,
+                        final url = citation.officialSourceUrl;
+                        final uri = url == null ? null : Uri.tryParse(url);
+                        final canOpen =
+                            uri != null &&
+                            (uri.scheme == 'https' || uri.scheme == 'http');
+                        final maxCitationWidth =
+                            (MediaQuery.sizeOf(context).width - 84)
+                                .clamp(120, 300)
+                                .toDouble();
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: canOpen
+                              ? () => launchUrl(
+                                  uri,
+                                  mode: LaunchMode.externalApplication,
+                                )
+                              : null,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.white,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: maxCitationWidth,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (canOpen) ...[
+                                    const Icon(
+                                      Icons.open_in_new_rounded,
+                                      size: 12,
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      label,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.secondaryInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         );
@@ -351,8 +407,6 @@ class _ChatBubble extends StatelessWidget {
                           .map((citation) => citation.excerpt)
                           .where((text) => text.isNotEmpty)
                           .join('\n\n'),
-                      maxLines: 5,
-                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

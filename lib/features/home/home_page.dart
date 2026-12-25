@@ -172,7 +172,11 @@ class _HomePageState extends State<HomePage> {
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           )
         else if (widget.error != null)
-          LoadError(message: widget.error!, onRetry: widget.onRetry)
+          LoadError(
+            message: widget.error!,
+            onRetry: widget.onRetry,
+            language: widget.language,
+          )
         else if (filtered.isEmpty)
           EmptyContractsCard(
             language: widget.language,
@@ -195,7 +199,7 @@ class _HomePageState extends State<HomePage> {
 
   String _initials(String? nameOrEmail, bool ar) {
     final value = nameOrEmail?.trim() ?? '';
-    if (value.isEmpty) return ar ? 'م' : 'AM';
+    if (value.isEmpty) return ar ? 'ض' : 'G';
     final words = value.split(RegExp(r'\s+'));
     if (words.length > 1)
       return '${words.first[0]}${words.last[0]}'.toUpperCase();
@@ -511,10 +515,15 @@ class _StatusPill extends StatelessWidget {
 }
 
 class LoadError extends StatelessWidget {
-  const LoadError({required this.message, required this.onRetry});
+  const LoadError({
+    required this.message,
+    required this.onRetry,
+    required this.language,
+  });
 
   final String message;
   final VoidCallback onRetry;
+  final AppLanguage language;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -522,7 +531,7 @@ class LoadError extends StatelessWidget {
       leading: Icon(Icons.cloud_off_outlined, color: AppColors.red),
       title: Text(message),
       trailing: IconButton(
-        tooltip: 'Retry',
+        tooltip: language.isArabic ? 'إعادة المحاولة' : 'Retry',
         onPressed: onRetry,
         icon: const Icon(Icons.refresh_rounded),
       ),

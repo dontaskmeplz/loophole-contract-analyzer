@@ -65,3 +65,6 @@ app.*.map.json
 # Environment files
 .env
 !.env.example
+
+# JavaScript dependencies
+node_modules/

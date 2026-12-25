@@ -59,13 +59,16 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _analyze() async {
+  Future<void> _analyze({bool forceReanalysis = false}) async {
     setState(() {
       _isAnalyzing = true;
       _error = null;
     });
     try {
-      await ContractAiRepository.analyze(_contract.id);
+      await ContractAiRepository.analyze(
+        _contract.id,
+        forceReanalysis: forceReanalysis,
+      );
       final updated = await ContractRepository.getById(_contract.id);
       if (mounted) setState(() => _contract = updated);
     } catch (error) {
@@ -168,7 +171,7 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
           children: [
             Text(_contract.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(
-              '${_contract.category} · ${_contract.analysis['chunk_count'] ?? 0} ${ar ? 'مقطع' : 'passages'}',
+              '${_categoryLabel(_contract.category, ar)} · ${_contract.analysis['chunk_count'] ?? 0} ${ar ? 'مقطع' : 'passages'}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,
@@ -190,8 +193,21 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
             tooltip: ar ? 'المزيد' : 'More',
             onSelected: (value) {
               if (value == 'delete') _confirmDelete();
+              if (value == 'reanalyze') _analyze(forceReanalysis: true);
             },
             itemBuilder: (_) => [
+              if (isReady)
+                PopupMenuItem(
+                  value: 'reanalyze',
+                  enabled: !_isAnalyzing,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.refresh_rounded),
+                      const SizedBox(width: 9),
+                      Text(ar ? 'إعادة التحليل' : 'Analyze again'),
+                    ],
+                  ),
+                ),
               PopupMenuItem(
                 value: 'delete',
                 child: Row(
@@ -217,6 +233,10 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
           children: [
+            if (_isAnalyzing) ...[
+              const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: 12),
+            ],
             if (_sourceUrl != null &&
                 _contract.sourceType == 'file' &&
                 (_contract.mimeType == 'application/pdf' ||
@@ -334,22 +354,42 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
                   color: AppColors.white,
                   border: Border(top: BorderSide(color: AppColors.border)),
                 ),
-                child: FilledButton.icon(
-                  onPressed: _openClauses,
-                  icon: const Icon(Icons.fact_check_outlined),
-                  label: Text(
-                    ar
-                        ? 'استعرض البنود (${points.length})'
-                        : 'Inspect clauses (${points.length})',
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.ink,
-                    foregroundColor: AppColors.white,
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _isAnalyzing ? null : _openAsk,
+                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                        label: Text(ar ? 'اسأل العقد' : 'Ask contract'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _isAnalyzing ? null : _openClauses,
+                        icon: const Icon(Icons.fact_check_outlined),
+                        label: Text(
+                          ar
+                              ? 'استعرض البنود (${points.length})'
+                              : 'Inspect clauses (${points.length})',
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.ink,
+                          foregroundColor: AppColors.white,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -427,6 +467,16 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
   }
 }
 
+String _categoryLabel(String category, bool isArabic) => switch (category) {
+  'employment' => isArabic ? 'عقد عمل' : 'Employment',
+  'rental' => isArabic ? 'عقد إيجار' : 'Rental',
+  'freelance' => isArabic ? 'عمل حر' : 'Freelance',
+  'nda' => isArabic ? 'اتفاقية سرية' : 'Confidentiality',
+  'partnership' => isArabic ? 'شراكة' : 'Partnership',
+  'other' => isArabic ? 'أخرى' : 'Other',
+  _ => category,
+};
+
 class _RiskOverviewCard extends StatelessWidget {
   const _RiskOverviewCard({
     required this.contract,
@@ -440,8 +490,10 @@ class _RiskOverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final score = (contract.riskScore ?? 0).clamp(0, 100);
-    final color = score >= 70
+    final score = contract.riskScore?.clamp(0, 100);
+    final color = score == null
+        ? AppColors.secondaryInk
+        : score >= 70
         ? AppColors.red
         : score >= 40
         ? AppColors.amber
@@ -454,7 +506,9 @@ class _RiskOverviewCard extends StatelessWidget {
         )
         .length;
     final safeCount = (points.length - redFlags - reviewCount).clamp(0, 999);
-    final label = score >= 70
+    final label = score == null
+        ? (isArabic ? 'غير متاحة' : 'Not available')
+        : score >= 70
         ? (isArabic ? 'مخاطر عالية' : 'High risk')
         : score >= 40
         ? (isArabic ? 'مخاطر متوسطة' : 'Medium risk')
@@ -484,7 +538,7 @@ class _RiskOverviewCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            '$score',
+                            score?.toString() ?? '—',
                             style: Theme.of(context).textTheme.headlineMedium
                                 ?.copyWith(fontSize: 28),
                           ),
@@ -514,7 +568,7 @@ class _RiskOverviewCard extends StatelessWidget {
                     children: [
                       SizedBox.expand(
                         child: CircularProgressIndicator(
-                          value: score / 100,
+                          value: score == null ? 0 : score / 100,
                           strokeWidth: 6,
                           strokeCap: StrokeCap.round,
                           backgroundColor: AppColors.border,
@@ -522,7 +576,7 @@ class _RiskOverviewCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '$score%',
+                        score == null ? '—' : '$score%',
                         style: TextStyle(
                           color: color,
                           fontSize: 13,
@@ -562,7 +616,7 @@ class _RiskOverviewCard extends StatelessWidget {
                     label: isArabic ? 'بنود أخرى' : 'Other clauses',
                     count: safeCount,
                     color: AppColors.secondaryInk,
-                    background: AppColors.successBackground,
+                    background: AppColors.softSurface,
                   ),
                 ),
               ],
@@ -657,7 +711,7 @@ class _ImportantTermsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardHeight = 124 * MediaQuery.textScalerOf(context).scale(1);
+    final cardHeight = 140 * MediaQuery.textScalerOf(context).scale(1);
     final terms = points
         .where(
           (point) =>
@@ -690,7 +744,7 @@ class _ImportantTermsGrid extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                isArabic ? 'بند مهم' : 'Important term',
+                _importantTermLabel(point['kind'] as String?, isArabic),
                 style: Theme.of(context).textTheme.labelSmall,
               ),
               const SizedBox(height: 5),
@@ -714,6 +768,13 @@ class _ImportantTermsGrid extends StatelessWidget {
     );
   }
 }
+
+String _importantTermLabel(String? kind, bool isArabic) => switch (kind) {
+  'payment' => isArabic ? 'المدفوعات' : 'Payments',
+  'term' => isArabic ? 'المدة' : 'Duration',
+  'termination' => isArabic ? 'إنهاء العقد' : 'Termination',
+  _ => isArabic ? 'بند مهم' : 'Important term',
+};
 
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle({required this.title});

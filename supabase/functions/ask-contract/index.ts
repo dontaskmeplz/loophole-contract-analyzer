@@ -18,15 +18,6 @@ type RetrievedSource = {
   rrf_score: number
 }
 
-type LegalArticleForEmbedding = {
-  id: string
-  law_title: string
-  law_number: string
-  article_number: string
-  heading: string | null
-  body: string
-}
-
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
     status,
@@ -88,49 +79,6 @@ async function createQuestionEmbedding(question: string, apiKey: string): Promis
   }
 
   return values as number[]
-}
-
-async function createLegalArticleEmbeddings(
-  articles: LegalArticleForEmbedding[],
-  apiKey: string,
-): Promise<number[][]> {
-  const allEmbeddings: number[][] = []
-  for (let offset = 0; offset < articles.length; offset += 16) {
-    const batch = articles.slice(offset, offset + 16)
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(embeddingModel)}:batchEmbedContents`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          requests: batch.map((article) => ({
-            model: `models/${embeddingModel}`,
-            content: {
-              parts: [{
-                text: `law: ${article.law_title} ${article.law_number} | article: ${article.article_number} ${article.heading ?? ''} | ${article.body}`,
-              }],
-            },
-            outputDimensionality: vectorDimensions,
-          })),
-        }),
-        signal: AbortSignal.timeout(30_000),
-      },
-    )
-    if (!response.ok) throw new Error(`Legal embedding provider returned ${response.status}`)
-    const payload = await response.json()
-    const embeddings = payload?.embeddings?.map((entry: { values?: unknown }) => entry.values)
-    if (!Array.isArray(embeddings) || embeddings.length !== batch.length ||
-      !embeddings.every((values: unknown) => Array.isArray(values) &&
-        values.length === vectorDimensions &&
-        values.every((value: unknown) => typeof value === 'number' && Number.isFinite(value)))) {
-      throw new Error('Legal embedding provider returned invalid vectors')
-    }
-    allEmbeddings.push(...embeddings as number[][])
-  }
-  return allEmbeddings
 }
 
 async function generateGroundedAnswer(
@@ -198,7 +146,9 @@ async function generateGroundedAnswer(
           },
           temperature: 0.2,
           maxOutputTokens: 1_000,
-          thinkingConfig: { thinkingLevel: 'MINIMAL' },
+          ...(model.startsWith('gemini-3.')
+            ? { thinkingConfig: { thinkingLevel: 'MINIMAL' } }
+            : {}),
         },
       }),
       signal: AbortSignal.timeout(50_000),
@@ -312,39 +262,6 @@ export default {
           ? 'وصلت للحد اليومي للأسئلة. حاول تاني بكرة.'
           : 'You have reached today’s question limit. Try again tomorrow.',
       }, 429)
-    }
-
-    const { data: missingArticles, error: articleLookupError } = await context.supabaseAdmin
-      .from('legal_articles')
-      .select('id,law_title,law_number,article_number,heading,body')
-      .eq('jurisdiction', 'EG')
-      .eq('is_current', true)
-      .is('embedding', null)
-      .limit(16)
-    if (articleLookupError) {
-      console.warn('ask-contract: legal article embedding lookup failed')
-    } else if (missingArticles?.length) {
-      try {
-        const articles = missingArticles as LegalArticleForEmbedding[]
-        const embeddings = await createLegalArticleEmbeddings(articles, apiKey)
-        const { error: embeddingUpdateError } = await context.supabaseAdmin.rpc(
-          'set_legal_article_embeddings',
-          {
-            p_embeddings: articles.map((article, index) => ({
-              id: article.id,
-              embedding: `[${embeddings[index].join(',')}]`,
-            })),
-          },
-        )
-        if (embeddingUpdateError) {
-          console.warn('ask-contract: legal article embedding save failed')
-        }
-      } catch (error) {
-        console.warn(
-          'ask-contract: legal article embedding refresh failed',
-          error instanceof Error ? error.name : 'unknown',
-        )
-      }
     }
 
     let stage = 'question_embedding'

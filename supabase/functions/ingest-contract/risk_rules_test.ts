@@ -35,3 +35,27 @@ Deno.test('does not flag neutral contract wording', () => {
 
   assert(hits.length === 0, `Expected no hits, got ${hits.length}.`)
 })
+
+Deno.test('does not flag Arabic exclusive jurisdiction clauses', () => {
+  const hits = detectRiskRules(
+    '[Page 3]\nتخضع المنازعات لاختصاص ولاية قضائية حصرية للمحاكم المصرية.',
+    'ar',
+  )
+
+  assert(
+    !hits.some((item) => item.code === 'non_compete_or_exclusivity'),
+    'Exclusive jurisdiction should not trigger non_compete_or_exclusivity.',
+  )
+})
+
+Deno.test('still flags Arabic exclusivity obligations', () => {
+  const hits = detectRiskRules(
+    '[Page 2]\nيلتزم الطرف الثاني بحصرية التعامل مع الطرف الأول طوال مدة العقد.',
+    'ar',
+  )
+
+  assert(
+    hits.some((item) => item.code === 'non_compete_or_exclusivity'),
+    'Arabic exclusivity obligation should still be flagged.',
+  )
+})

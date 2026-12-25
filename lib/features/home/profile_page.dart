@@ -47,8 +47,12 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: ar ? 'إعدادات الحساب' : 'Account settings',
-              onPressed: email == null ? onSignIn : onSignOut,
+              tooltip: email == null
+                  ? (ar ? 'تسجيل الدخول' : 'Sign in')
+                  : (ar ? 'تسجيل الخروج' : 'Sign out'),
+              onPressed: email == null
+                  ? onSignIn
+                  : () => _confirmSignOut(context, ar),
               icon: Icon(
                 email == null ? Icons.login_rounded : Icons.logout_rounded,
               ),
@@ -70,7 +74,7 @@ class ProfilePage extends StatelessWidget {
                   backgroundColor: AppColors.ink,
                   foregroundColor: AppColors.white,
                   child: Text(
-                    _initials(displayName),
+                    _initials(displayName, ar),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -174,11 +178,36 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  String _initials(String value) {
+  Future<void> _confirmSignOut(BuildContext context, bool isArabic) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isArabic ? 'تسجيل الخروج؟' : 'Sign out?'),
+        content: Text(
+          isArabic
+              ? 'تقدر ترجع لحسابك بتسجيل الدخول مرة تانية.'
+              : 'You can return to your account by signing in again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(isArabic ? 'إلغاء' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(isArabic ? 'تسجيل الخروج' : 'Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) onSignOut();
+  }
+
+  String _initials(String value, bool isArabic) {
     final words = value.trim().split(RegExp(r'\s+'));
     if (words.length > 1)
       return '${words.first[0]}${words.last[0]}'.toUpperCase();
-    return value.isEmpty ? 'AM' : value[0].toUpperCase();
+    return value.isEmpty ? (isArabic ? 'ض' : 'G') : value[0].toUpperCase();
   }
 }
 
