@@ -13,8 +13,10 @@ liability, and one-sided termination. `ask-contract` combines semantic and
 full-text retrieval over contract passages and selected Egyptian legal
 articles, then validates that returned citations belong to retrieved sources.
 The legal corpus and its current limitations are documented in
-[`data/README.md`](data/README.md). Its article vectors are filled lazily on
-the first user question, in batches of up to 16 articles.
+[`data/README.md`](data/README.md). Legal article vectors are precomputed with
+`scripts/ingest_articles.py`; the deployed corpus currently has vectors for all
+587 articles. The deployed search scored **Recall@5 33/33 (1.000, 100%)** on
+the 33-case gold set on 2026-12-25. This measures that sample only.
 
 ## Client key
 

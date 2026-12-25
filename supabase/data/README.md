@@ -19,10 +19,10 @@ fusion alongside the user's contract passages.
 
 To re-embed or refresh reviewed records manually:
 
-1. Copy `supabase/.env.example` to `supabase/.env`.
-2. Add the project URL, server-only service-role key, and Gemini API key locally.
+1. Create `supabase/.env` with the project URL, server-only service-role key,
+   and Gemini API key locally.
    Never put the service-role key in Flutter or commit `supabase/.env`.
-3. Run `python supabase/scripts/ingest_articles.py`.
+2. Run `python supabase/scripts/ingest_articles.py`.
 
 The ingestion script uses the same 768-dimensional Gemini embedding model as
 the Edge Functions. `gold.json` and `scripts/eval_retrieval.py` provide a
@@ -32,11 +32,13 @@ The gold set has 33 query-to-article examples for core legal topics across the
 corpus (21 Civil Code, 5 Labor Law, and 7 older-rent cases); it does not
 evaluate every provision individually. Run
 `python supabase/scripts/eval_retrieval.py supabase/data/gold.json --validate-only`
-to check that every expected reference exists in the local corpus. A live
-Recall@5 result has not been recorded. Run
-`python supabase/scripts/eval_retrieval.py supabase/data/gold.json` after the
-search migration and embeddings are deployed; this requires the private values
-in `supabase/.env` and access to the deployed Supabase project.
+to check that every expected reference exists in the local corpus. The deployed
+search scored Recall@5 **33/33 expected articles (1.000, 100%)** on 2026-12-25,
+with all 33 queries retrieving their expected article in the top five. This
+result applies to the gold set only. Re-run
+`python supabase/scripts/eval_retrieval.py supabase/data/gold.json` after search
+or corpus changes; this requires the private values in `supabase/.env` and
+access to the deployed Supabase project.
 
 Backend rule tests are in `supabase/functions/ingest-contract/risk_rules_test.ts`.
 Run them locally with `deno test supabase/functions/ingest-contract/risk_rules_test.ts`.

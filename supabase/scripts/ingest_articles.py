@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -16,6 +17,8 @@ SUPABASE_DIR = Path(__file__).resolve().parents[1]
 ENV_FILE = SUPABASE_DIR / ".env"
 ARTICLES_FILE = SUPABASE_DIR / "data" / "articles.json"
 VECTOR_DIMENSIONS = 768
+EMBEDDING_BATCH_SIZE = 8
+EMBEDDING_BATCH_DELAY_SECONDS = 10
 
 
 def load_env_file(path: Path) -> None:
@@ -82,8 +85,8 @@ def main() -> int:
         "Content-Profile": "public",
     }
 
-    for offset in range(0, len(articles), 16):
-        batch = articles[offset : offset + 16]
+    for offset in range(0, len(articles), EMBEDDING_BATCH_SIZE):
+        batch = articles[offset : offset + EMBEDDING_BATCH_SIZE]
         embed_payload = {
             "requests": [
                 {
@@ -144,6 +147,8 @@ def main() -> int:
             supabase_headers,
         )
         print(f"Upserted {offset + len(batch)} of {len(articles)} legal articles.")
+        if offset + len(batch) < len(articles):
+            time.sleep(EMBEDDING_BATCH_DELAY_SECONDS)
 
     return 0
 
