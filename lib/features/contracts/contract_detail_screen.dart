@@ -299,23 +299,7 @@ class _ContractDetailScreenState extends State<ContractDetailScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              _InfoCard(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.lock_outline_rounded, size: 18),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        ar
-                            ? 'التحليل يرسل نسخة معالجة إلى Gemini. الملف الأصلي يظل في مساحة Supabase الخاصة بحسابك.'
-                            : 'Analysis sends a processing copy to Gemini. The original remains in your private Supabase storage.',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 4),
               Text(
                 ar
                     ? 'الملخص ودرجة المخاطر للمساعدة على فهم العقد، وليسا استشارة قانونية.'

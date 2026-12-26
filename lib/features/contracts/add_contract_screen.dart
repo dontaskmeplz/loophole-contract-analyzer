@@ -506,9 +506,7 @@ class _AddContractScreenState extends State<AddContractScreen> {
                   const SizedBox(height: 10),
                   _ImportOption(
                     icon: Icons.camera_alt_outlined,
-                    title: ar
-                        ? 'مسح بالكاميرا (OCR)'
-                        : 'Scan with camera (OCR)',
+                    title: ar ? 'مسح بالكاميرا' : 'Scan with camera',
                     subtitle: ar
                         ? _scannedPages.isEmpty
                               ? 'صوّر صفحات العقد واحدة واحدة، وهتتحفظ كملف PDF واحد.'
@@ -612,7 +610,6 @@ class _AddContractScreenState extends State<AddContractScreen> {
                     _ErrorNote(message: _error!),
                   ],
                   const SizedBox(height: 22),
-                  _privacyNote(),
                 ],
               ),
             ),
@@ -743,34 +740,6 @@ class _AddContractScreenState extends State<AddContractScreen> {
         },
       ),
     ],
-  );
-
-  Widget _privacyNote() => Container(
-    padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          Icons.lock_outline_rounded,
-          size: 17,
-          color: AppColors.secondaryInk,
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(
-            _isArabic
-                ? 'الملف الأصلي بيتخزن في مساحة خاصة بحسابك. نسخة معالجة بتتبعت لـ Gemini وقت التحليل.'
-                : 'Your original stays in private storage. A processing copy is sent to Gemini when you analyze it.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-      ],
-    ),
   );
 }
 
