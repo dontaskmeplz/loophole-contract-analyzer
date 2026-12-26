@@ -2,6 +2,7 @@ import { withSupabase } from 'npm:@supabase/server@1'
 import { detectRiskRules } from './risk_rules.ts'
 import {
   applyClaimStatusFilter,
+  confineEvidenceToSingleClause,
   contractFailurePatch,
   mergeKeyPoints,
   quotaLimitMessage,
@@ -535,7 +536,7 @@ async function createAnalysis(
       'Each key point must include a short exact supporting excerpt. Use page_number 0 when the page is unknown.',
       'Set confidence to high only when the extracted text is clear and supports the conclusions; use medium for partial ambiguity and low when extraction or evidence is uncertain.',
       'Keep the analysis concise and include both benefits and risks where supported.',
-      'Return no more than five key points.',
+      'Return up to eight key points. When the contract has eight or fewer numbered clauses, cover each numbered clause separately. Never combine evidence from different numbered clauses into one point. Keep each supporting excerpt inside the clause it describes.',
       `Requested language: ${language}.`,
     ].join(' '),
     apiKey,
@@ -555,6 +556,10 @@ async function createAnalysis(
     return typeof point.title === 'string' && typeof point.detail === 'string' &&
       typeof point.evidence === 'string' && typeof point.page_number === 'number'
   }).slice(0, 10)
+    .map((item) => ({
+      ...item,
+      evidence: confineEvidenceToSingleClause(text, item.evidence),
+    }))
   const rules = detectRiskRules(text, language)
   const ruleKeyPoints = rules.map((rule) => ({
     kind: 'risk',

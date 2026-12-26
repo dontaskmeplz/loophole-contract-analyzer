@@ -15,6 +15,70 @@ type Rule = {
 
 const rules: Rule[] = [
   {
+    code: 'extended_probation',
+    title: { ar: 'فترة اختبار طويلة أو قابلة للتجديد', en: 'Extended or renewable probation' },
+    detail: {
+      ar: 'مدة الاختبار أو تجديدها قد تتجاوز الحد الوارد بالمادة 90 من قانون العمل المصري؛ راجع انطباقها على الحالة.',
+      en: 'The probation period or its renewal may exceed Egyptian Labour Law limits; review Article 90.',
+    },
+    patterns: [
+      /(?:فتره الاختبار|فتره تجربه)[\s\S]{0,100}(?:سته|6)\s+اشهر/,
+      /(?:فتره الاختبار|فتره تجربه)[\s\S]{0,140}(?:يحق|يجوز)[\s\S]{0,70}تجديد/,
+      /\b(?:probation|trial period)[\s\S]{0,70}(?:6|six)\s+months?\b/i,
+      /\b(?:probation|trial period)[\s\S]{0,100}\b(?:renewable|renewed|extended)\b/i,
+    ],
+  },
+  {
+    code: 'excessive_hours_or_unpaid_overtime',
+    title: { ar: 'ساعات عمل طويلة أو إضافي بلا أجر', en: 'Long hours or unpaid overtime' },
+    detail: {
+      ar: 'راجع ساعات العمل والأجر الإضافي والاستثناءات؛ المواد 117 و121 من قانون العمل تنظم الحدود والأجر الإضافي.',
+      en: 'Review working-hour limits, overtime pay, and exceptions under Articles 117 and 121 of Egyptian Labour Law.',
+    },
+    patterns: [
+      /(?:عشر|10)\s+ساعات[\s\S]{0,120}(?:سته|ست|6)\s+ايام[\s\S]{0,50}الاسبوع/,
+      /(?:ساعات\s+(?:العمل\s+)?اضافيه|العمل\s+الاضافي|ساعات\s+عمل\s+اضافيه)[\s\S]{0,140}(?:دون|بدون)\s+(?:تقاضي|دفع|اجر)[\s\S]{0,50}(?:اجر|مقابل)\s+اضافي/,
+      /\b(?:10|ten)\s+hours?\b[\s\S]{0,100}\b(?:six|6)\s+days?\s+(?:a|per)\s+week\b/i,
+      /\b(?:overtime|extra hours)\b[\s\S]{0,140}\bwithout\s+(?:any\s+)?(?:extra|additional)\s+pay\b/i,
+    ],
+  },
+  {
+    code: 'unreviewed_wage_deductions',
+    title: { ar: 'خصومات من الأجر دون تحقيق واضح', en: 'Wage deductions without clear process' },
+    detail: {
+      ar: 'النص يسمح بخصومات أو جزاءات دون تحقيق أو سماع أقوال العامل؛ راجع المواد 139 إلى 143 من قانون العمل.',
+      en: 'The wording allows wage deductions without an investigation or hearing; review Articles 139–143 of Egyptian Labour Law.',
+    },
+    patterns: [
+      /(?:خصم|اقتطاع)[\s\S]{0,130}(?:دون|بدون)\s+(?:الحاجه|اجراء)[\s\S]{0,100}(?:تحقيق|سماع\s+اقوال)/,
+      /\b(?:deduct|withhold|administrative penalty)[\s\S]{0,130}\bwithout\b[\s\S]{0,80}\b(?:investigation|hearing|notice)\b/i,
+    ],
+  },
+  {
+    code: 'insufficient_annual_leave',
+    title: { ar: 'إجازة سنوية أقل من المقرر', en: 'Annual leave below the stated minimum' },
+    detail: {
+      ar: 'مدة الإجازة المذكورة تبدو أقل من المدد الواردة بالمواد 124 و125 من قانون العمل المصري؛ راجع انطباقها على الحالة.',
+      en: 'The stated leave appears below the periods in Articles 124 and 125 of Egyptian Labour Law; check how the rules apply.',
+    },
+    patterns: [
+      /اجازه\s+سنويه[\s\S]{0,90}(?:سبعه|7)\s+ايام[\s\S]{0,100}(?:بعد|عقب)\s+(?:مرور|اكمال)[\s\S]{0,40}(?:سنتين|عامين)/,
+      /\bannual leave\b[\s\S]{0,100}\b(?:7|seven)\s+days?\b[\s\S]{0,90}\b(?:after|once completing)\s+(?:2|two)\s+years?\b/i,
+    ],
+  },
+  {
+    code: 'retention_of_original_documents',
+    title: { ar: 'الاحتفاظ بأصول مستندات العامل', en: 'Retention of original employee documents' },
+    detail: {
+      ar: 'النص يسمح بالاحتفاظ بأصل مؤهل أو مستندات العامل؛ راجع حقه في استردادها فور طلبها وفق المادة 175.',
+      en: 'The wording allows retention of an employee’s original credential or documents; review the return requirement in Article 175.',
+    },
+    patterns: [
+      /(?:الاحتفاظ|الاحتفاظ\s+ب)[\s\S]{0,80}(?:اصل|اصول)[\s\S]{0,70}(?:المؤهل|المسوغات|الشهادات|المستندات)/,
+      /\bretain\b[\s\S]{0,80}\b(?:original|employee)\b[\s\S]{0,60}\b(?:degree|certificate|credentials|documents)\b/i,
+    ],
+  },
+  {
     code: 'unilateral_amendment',
     title: { ar: 'تعديل العقد من طرف واحد', en: 'Unilateral contract changes' },
     detail: {
@@ -71,6 +135,7 @@ const rules: Rule[] = [
     },
     patterns: [
       /(?:يحق|يجوز)\s+(?:لل|ل|ال)?(?:طرف الاول|شركه|صاحب العمل|مؤجر)[\s\S]{0,110}(?:انهاء|فسخ)[\s\S]{0,100}(?:دون سبب|دون ابداء سبب|دون اخطار|في اي وقت)/,
+      /(?:يحق|يجوز)\s+(?:لل|ل|ال)?(?:طرف الاول|شركه|صاحب العمل)[\s\S]{0,150}(?:فصل|انهاء|فسخ)[\s\S]{0,150}(?:لأي سبب|لاي سبب|منفردا|دون مكافأة|دون مكافاه)/,
       /\b(?:may|can) terminate\b[\s\S]{0,100}\b(?:without cause|without notice|at any time)\b/i,
     ],
   },
@@ -82,7 +147,8 @@ const rules: Rule[] = [
       en: 'A penalty or liquidated-damages amount appears; review its calculation, cap, and trigger.',
     },
     patterns: [
-      /(?:غرامه|جزاء)[\s\S]{0,55}(?:تاخير|اخلال|انهاء|الغاء|يوم|شهر)/,
+      /(?:غرامه|جزاء|شرط\s+جزائي)[\s\S]{0,80}(?:تاخير|اخلال|انهاء|الغاء|يوم|شهر|مبلغ)/,
+      /شرط\s+جزائي[\s\S]{0,90}(?:قدر(?:ه)?|مبلغ|\d{2,})/,
       /\b(?:penalty|liquidated damages|late fee)\b/i,
     ],
   },
@@ -136,6 +202,19 @@ const rules: Rule[] = [
   },
 ]
 
+const highPriorityRuleOrder = [
+  'one_sided_termination',
+  'non_compete_or_exclusivity',
+  'excessive_hours_or_unpaid_overtime',
+  'penalty_or_liquidated_damages',
+  'unreviewed_wage_deductions',
+  'extended_probation',
+  'insufficient_annual_leave',
+  'unilateral_amendment',
+  'unilateral_price_change',
+  'uncapped_liability',
+]
+
 function normalizeWithOffsets(text: string): { value: string; offsets: number[] } {
   let value = ''
   const offsets: number[] = []
@@ -144,8 +223,10 @@ function normalizeWithOffsets(text: string): { value: string; offsets: number[] 
     const original = String.fromCodePoint(point)
     const normalized = original
       .normalize('NFKC')
-      .replace(/[\u064b-\u065f\u0670\u0640]/g, '')
+      .replace(/[\u064b-\u065f\u0670\u0640\u200b-\u200f\ufeff]/g, '')
       .replace(/[أإآ]/g, 'ا')
+      .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
       .replace(/ى/g, 'ي').replace(/ة/g, 'ه')
       .toLowerCase()
     value += normalized
@@ -159,6 +240,7 @@ function evidenceForMatch(
   text: string,
   start: number,
   end: number,
+  clauseHeadings: number[],
 ): { evidence: string; pageNumber: number } {
   const leftBoundary = Math.max(
     text.lastIndexOf('\n\n', start),
@@ -169,15 +251,26 @@ function evidenceForMatch(
   const nextParagraph = text.indexOf('\n\n', end)
   const nextSentence = text.indexOf('. ', end)
   const rightCandidates = [nextParagraph, nextSentence].filter((value) => value >= 0)
-  let sliceStart = leftBoundary >= start - 180 ? leftBoundary + 1 : Math.max(0, start - 80)
-  let sliceEnd = rightCandidates.length
+  const previousHeading = clauseHeadings.filter((position) => position <= start).at(-1)
+  const nextHeading = clauseHeadings.find((position) => position > end)
+  let sliceStart = previousHeading ?? (
+    leftBoundary >= start - 180 ? leftBoundary + 1 : Math.max(0, start - 80)
+  )
+  let sliceEnd = nextHeading ?? (rightCandidates.length
     ? Math.min(...rightCandidates) + 1
-    : Math.min(text.length, end + 140)
+    : Math.min(text.length, end + 140))
   sliceStart = Math.max(0, sliceStart)
   sliceEnd = Math.max(end, Math.min(text.length, sliceEnd))
+  if (sliceEnd - sliceStart > 700) {
+    sliceStart = Math.max(sliceStart, start - 240)
+    sliceEnd = Math.min(sliceEnd, Math.max(end + 180, start + 460))
+  }
   const pageMarkers = [...text.slice(0, start).matchAll(/^\[Page\s+(\d+)\]\s*$/gim)]
   const pageNumber = pageMarkers.length ? Number(pageMarkers[pageMarkers.length - 1][1]) : 0
-  return { evidence: text.slice(sliceStart, sliceEnd).trim(), pageNumber }
+  return {
+    evidence: text.slice(sliceStart, sliceEnd).replace(/[\u200b-\u200f\ufeff]/g, '').trim(),
+    pageNumber,
+  }
 }
 
 export function detectRiskRules(
@@ -185,19 +278,61 @@ export function detectRiskRules(
   language: 'ar' | 'en',
 ): RiskRuleHit[] {
   const normalized = normalizeWithOffsets(text)
+  const clauseHeadings = [...text.matchAll(
+    /^[ \t\u200b-\u200f\ufeff]*(?:(?:البند|المادة|مادة|الفقرة)[ \t]+[\p{L}\p{N}][\p{L}\p{N}./-]*|(?:clause|section|article)[ \t]+[\p{L}\p{N}][\p{L}\p{N}./-]*)[^\n]{0,120}$/gimu,
+  )].map((match) => match.index ?? 0)
+  const normalizedClauseStarts: number[] = []
+  let offsetIndex = 0
+  for (const heading of clauseHeadings) {
+    while (
+      offsetIndex < normalized.offsets.length &&
+      normalized.offsets[offsetIndex] < heading
+    ) offsetIndex++
+    normalizedClauseStarts.push(offsetIndex)
+  }
+  const segmentBoundaries = [...new Set([
+    0,
+    ...normalizedClauseStarts,
+    normalized.value.length,
+  ])].sort((left, right) => left - right)
   const hits: RiskRuleHit[] = []
   for (const rule of rules) {
-    let match: RegExpExecArray | null = null
+    let matchedIndex: number | null = null
+    let matchedLength = 0
     for (const pattern of rule.patterns) {
-      pattern.lastIndex = 0
-      match = pattern.exec(normalized.value)
-      if (match) break
+      const globalPattern = new RegExp(
+        pattern.source,
+        pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`,
+      )
+      for (let segment = 0; segment < segmentBoundaries.length - 1; segment++) {
+        const segmentStart = segmentBoundaries[segment]
+        const segmentText = normalized.value.slice(
+          segmentStart,
+          segmentBoundaries[segment + 1],
+        )
+        for (const candidate of segmentText.matchAll(globalPattern)) {
+          const candidateStart = segmentStart + (candidate.index ?? 0)
+          const start = normalized.offsets[candidateStart] ?? 0
+          const end = normalized.offsets[candidateStart + candidate[0].length] ?? text.length
+          if (
+            rule.code === 'one_sided_termination' &&
+            /(?:probation|فتر[ةه]\s+(?:الاختبار|تجرب[ةه]))/iu.test(
+              evidenceForMatch(text, start, end, clauseHeadings).evidence,
+            )
+          ) continue
+          matchedIndex = candidateStart
+          matchedLength = candidate[0].length
+          break
+        }
+        if (matchedIndex != null) break
+      }
+      if (matchedIndex != null) break
     }
-    if (!match || match.index == null) continue
-    const normalizedEnd = match.index + match[0].length
-    const start = normalized.offsets[match.index] ?? 0
+    if (matchedIndex == null) continue
+    const normalizedEnd = matchedIndex + matchedLength
+    const start = normalized.offsets[matchedIndex] ?? 0
     const end = normalized.offsets[normalizedEnd] ?? text.length
-    const evidence = evidenceForMatch(text, start, end)
+    const evidence = evidenceForMatch(text, start, end, clauseHeadings)
     hits.push({
       code: rule.code,
       title: rule.title[language],
@@ -206,6 +341,12 @@ export function detectRiskRules(
       page_number: evidence.pageNumber,
     })
   }
-  return hits
+  return hits.sort((left, right) => {
+    const leftPriority = highPriorityRuleOrder.indexOf(left.code)
+    const rightPriority = highPriorityRuleOrder.indexOf(right.code)
+    const leftRank = leftPriority < 0 ? highPriorityRuleOrder.length : leftPriority
+    const rightRank = rightPriority < 0 ? highPriorityRuleOrder.length : rightPriority
+    return leftRank - rightRank
+  })
 }
 

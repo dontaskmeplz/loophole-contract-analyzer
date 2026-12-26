@@ -48,9 +48,9 @@ class _ClauseBreakdownScreenState extends State<ClauseBreakdownScreen> {
       appBar: AppBar(
         title: Column(
           children: [
-            Text(ar ? 'تفصيل البنود' : 'Clause breakdown'),
+            Text(ar ? 'مراجعة البنود' : 'Clause review'),
             Text(
-              '${widget.contract.title} · ${points.length} ${ar ? 'بند' : 'clauses'}',
+              '${widget.contract.title} · ${points.length} ${ar ? 'نقطة مراجعة' : 'findings'}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,
@@ -75,7 +75,7 @@ class _ClauseBreakdownScreenState extends State<ClauseBreakdownScreen> {
               scrollDirection: Axis.horizontal,
               children: [
                 _FilterChip(
-                  label: ar ? 'كل البنود' : 'All clauses',
+                  label: ar ? 'كل النتائج' : 'All findings',
                   selected: _filter == 'all',
                   onTap: () => setState(() => _filter = 'all'),
                 ),
@@ -90,7 +90,7 @@ class _ClauseBreakdownScreenState extends State<ClauseBreakdownScreen> {
                   onTap: () => setState(() => _filter = 'review'),
                 ),
                 _FilterChip(
-                  label: ar ? 'بنود أخرى' : 'Other clauses',
+                  label: ar ? 'معلومات أخرى' : 'Other findings',
                   selected: _filter == 'other',
                   onTap: () => setState(() => _filter = 'other'),
                 ),
@@ -106,11 +106,11 @@ class _ClauseBreakdownScreenState extends State<ClauseBreakdownScreen> {
                       child: Text(
                         points.isEmpty
                             ? (ar
-                                  ? 'مفيش بنود محفوظة في التحليل.'
-                                  : 'No analyzed clauses were saved.')
+                                  ? 'مفيش نتائج مراجعة محفوظة في التحليل.'
+                                  : 'No review findings were saved.')
                             : (ar
-                                  ? 'مفيش بنود في التصنيف ده.'
-                                  : 'There are no clauses in this filter.'),
+                                  ? 'مفيش نتائج في التصنيف ده.'
+                                  : 'There are no findings in this filter.'),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),

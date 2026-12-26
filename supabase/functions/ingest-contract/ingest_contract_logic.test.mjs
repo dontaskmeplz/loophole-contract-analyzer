@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   applyClaimStatusFilter,
+  confineEvidenceToSingleClause,
   contractFailurePatch,
   mergeKeyPoints,
   quotaLimitMessage,
@@ -108,12 +109,45 @@ test('unused key point slots are filled without dropping either source', () => {
   assert.equal(merged.filter((point) => point.source === 'gemini').length, 1)
 })
 
+test('duplicate Gemini clause evidence does not use a second result slot', () => {
+  const rulePoints = [{
+    source: 'rule',
+    evidence: 'The employer may terminate the contract without notice for any reason.',
+  }]
+  const geminiPoints = [
+    {
+      source: 'gemini',
+      evidence: 'The employer may terminate the contract without notice for any reason.',
+    },
+    { source: 'gemini', evidence: 'The employee receives a monthly salary of 12,000 EGP.' },
+  ]
+
+  const merged = mergeKeyPoints(rulePoints, geminiPoints)
+
+  assert.equal(merged.length, 2)
+  assert.deepEqual(merged.map((point) => point.source), ['rule', 'gemini'])
+})
+
 test('risk score floors reflect rule severity and preserve a higher Gemini score', () => {
   assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'penalty_or_liquidated_damages' }]), 35)
   assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'automatic_renewal' }]), 35)
   assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'broad_indemnity' }]), 50)
+  assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'extended_probation' }]), 50)
+  assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'excessive_hours_or_unpaid_overtime' }]), 70)
+  assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'unreviewed_wage_deductions' }]), 50)
+  assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'insufficient_annual_leave' }]), 50)
+  assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'retention_of_original_documents' }]), 35)
   assert.equal(riskScoreWithRuleMinimum(12, [{ code: 'uncapped_liability' }]), 70)
   assert.equal(riskScoreWithRuleMinimum(86, [{ code: 'automatic_renewal' }]), 86)
+})
+
+test('model evidence spanning numbered clauses is clipped to its first clause', () => {
+  const evidence = 'البند السادس (القيد):\nيمنع العمل لدى منافس لمدة خمس سنوات.\n\nالبند السابع (الإنهاء):\nيحق لصاحب العمل إنهاء العقد لأي سبب.'
+
+  assert.equal(
+    confineEvidenceToSingleClause(`مقدمة\n${evidence}\nالبند الثامن (الاختصاص):\nمحاكم المدينة مختصة.`, evidence),
+    'البند السادس (القيد):\nيمنع العمل لدى منافس لمدة خمس سنوات.',
+  )
 })
 
 globalThis.Deno = { test }
